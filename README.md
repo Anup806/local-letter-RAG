@@ -44,7 +44,7 @@ Formal letters and documents (legal notices, official correspondence, government
 - Hybrid retrieval: semantic vector search (ChromaDB) combined with BM25 keyword search
 - Cross-encoder reranking for improved precision on exact names, dates, and phrases
 - OCR fallback via Tesseract for scanned or image-heavy PDFs
-- Inline citations enforced in every generated answer
+- Valid inline citations required for generated answers; answers with missing or invalid citations return a not-found response rather than receiving automatically attached source tags
 - Retrieved chunk usage logged to the terminal for every query (e.g. chunk IDs 4 and 6 of 10 used to answer a question), for debugging retrieval quality
 - Streaming and non-streaming response modes
 - Structure-preserving system prompt for formal document outputs
@@ -92,11 +92,14 @@ app/
     llm.py               # Ollama chat + streaming client
     main.py             # FastAPI routes, retrieval, sessions, orchestration
     server.py           # ASGI entrypoint
-    ui.html              # browser UI for upload and chat
+    templates/
+        ui.html          # browser UI for upload and chat
     vector_store.py    # ChromaDB client and embedding persistence
 data/
     chroma/             # persistent vector store
     docs/                # uploaded PDFs, registry, cached chunks
+docs/
+    index.md             # project documentation landing page
 ```
 
 ---
@@ -181,8 +184,8 @@ All settings are environment-driven. Key variables:
 | Variable             | Description                                |
 | --------------------- | -------------------------------------------- |
 | `OLLAMA_URL`          | Local Ollama chat endpoint                   |
-| `OLLAMA_MODEL`        | Generation model (default: `qwen2.5:1.5b`)   |
-| `EMBED_MODEL_NAME`    | Local embedding model                        |
+| `OLLAMA_MODEL`        | Generation model (default: `Qwen2.5:0.5b`)   |
+| `EMBED_MODEL_NAME`    | Local embedding model (default: `sentence-transformers/all-MiniLM-L6-v2`) |
 | `MAX_CHUNK_CHARS`     | Max characters per chunk                     |
 | `CHUNK_OVERLAP`       | Overlap between consecutive chunks           |
 | `TOP_K`               | Number of vector search results              |
@@ -191,6 +194,11 @@ All settings are environment-driven. Key variables:
 | `OCR_MIN_TEXT_CHARS`  | Threshold to trigger OCR fallback            |
 
 Defaults are defined in `app/config.py`.
+
+The default embedding model is smaller and uses less memory than the previous
+`nomic-ai/nomic-embed-text-v1.5` default. If you already have documents indexed
+with a different embedding model, rebuild the vector index before using the new
+model; vectors from different models are not interchangeable.
 
 ---
 
