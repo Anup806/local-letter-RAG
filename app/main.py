@@ -9,6 +9,8 @@ from datetime import datetime
 from functools import lru_cache
 from typing import Optional, List, Dict, Any, Iterable
 
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
 import numpy as np
 import requests
 from fastapi import FastAPI, UploadFile, File, HTTPException, Query
@@ -52,7 +54,7 @@ os.makedirs(CHROMA_DIR, exist_ok=True)
 embedder = SentenceTransformer(EMBED_MODEL_NAME)
 chroma_client = get_client()
 
-UI_PATH = os.path.join(os.path.dirname(__file__), "ui.html")
+UI_PATH = os.path.join(os.path.dirname(__file__), "templates", "ui.html")
 REGISTRY_PATH = os.path.join(DOCS_DIR, "registry.json")
 
 logger = logging.getLogger(__name__)
@@ -277,33 +279,6 @@ def _validate_citations(answer: str, tags: set[str]) -> bool:
     return True
 
 
-def _primary_citation_tag(citations: List[Dict[str, Any]]) -> str:
-    """Return the first available citation tag in bracketed form."""
-    for item in citations:
-        tag = item.get("tag")
-        if tag:
-            return f"[{tag}]"
-    return ""
-
-
-def _auto_attach_citations(answer: str, citations: List[Dict[str, Any]]) -> str:
-    """Append a valid tag to paragraphs missing citations."""
-    tag = _primary_citation_tag(citations)
-    if not tag:
-        return answer
-    paragraphs = [p for p in (answer or "").split("\n\n")]
-    updated: List[str] = []
-    for para in paragraphs:
-        if not para.strip():
-            updated.append(para)
-            continue
-        if re.search(r"\[S\d+\]", para):
-            updated.append(para)
-            continue
-        updated.append(para.rstrip() + " " + tag)
-    return "\n\n".join(updated)
-
-
 def _enforce_citations(answer: str, citations: List[Dict[str, Any]], is_monthly: bool) -> str:
     """Apply citation enforcement to the model answer."""
     if is_monthly or not CITATION_STRICT:
@@ -312,9 +287,6 @@ def _enforce_citations(answer: str, citations: List[Dict[str, Any]], is_monthly:
         return answer
     tags = _citation_tag_set(citations)
     if not _validate_citations(answer, tags):
-        softened = _auto_attach_citations(answer, citations)
-        if _validate_citations(softened, tags):
-            return softened
         return NOT_FOUND_MESSAGE
     return answer
 
